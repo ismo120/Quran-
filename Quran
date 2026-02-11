@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QURAN - HADITH - PRIÈRES</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Amiri&family=Inter:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root { --neon-blue: #00f3ff; --dark-bg: #050508; --glass: rgba(255, 255, 255, 0.03); }
+        body {
+            background-color: var(--dark-bg); color: white; font-family: 'Inter', sans-serif; margin: 0;
+            background-image: radial-gradient(circle at 50% 0%, rgba(0, 243, 255, 0.1) 0%, transparent 50%);
+            min-height: 100vh; padding-bottom: 120px;
+        }
+        header { text-align: center; padding: 30px 20px; }
+        .logo-quran {
+            font-family: 'Orbitron', sans-serif; font-size: 3rem; font-weight: 900; letter-spacing: 10px;
+            color: var(--neon-blue); text-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+        }
+        .nav-tabs { display: flex; justify-content: center; gap: 10px; margin: 20px 0; flex-wrap: wrap; }
+        .tab-btn {
+            background: none; border: 1px solid rgba(0, 243, 255, 0.3); color: white;
+            padding: 10px 15px; font-family: 'Orbitron'; cursor: pointer; border-radius: 4px; font-size: 0.8rem;
+        }
+        .tab-btn.active { background: var(--neon-blue); color: black; box-shadow: 0 0 15px var(--neon-blue); }
+        .container { max-width: 900px; margin: 0 auto; padding: 0 20px; }
+        .grid-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; }
+        .card {
+            background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 20px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .play-btn {
+            width: 40px; height: 40px; background: rgba(0, 243, 255, 0.1); border: 1px solid var(--neon-blue);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        #player-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%; background: rgba(5, 5, 8, 0.98);
+            border-top: 1px solid var(--neon-blue); padding: 15px; backdrop-filter: blur(15px); z-index: 1000; display: none;
+        }
+        audio { width: 100%; filter: invert(1); }
+        .item-list { background: var(--glass); padding: 20px; border-radius: 12px; margin-bottom: 15px; border-left: 3px solid var(--neon-blue); }
+        .hidden { display: none !important; }
+
+        /* Styles Prières */
+        .prayer-selector { margin-bottom: 30px; text-align: center; }
+        #city-input { 
+            background: var(--glass); border: 1px solid var(--neon-blue); color: white; 
+            padding: 10px; border-radius: 5px; font-family: 'Orbitron'; width: 250px;
+        }
+        .prayer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+        .prayer-card { background: var(--glass); padding: 15px; border-radius: 8px; text-align: center; border: 1px solid rgba(0,243,255,0.1); }
+        .prayer-time { color: var(--neon-blue); font-family: 'Orbitron'; font-size: 1.2rem; display: block; margin-top: 5px; }
+
+        /* Styles Coran */
+        .ayah-container { border-bottom: 1px solid #222; padding: 20px 0; display: flex; flex-direction: column; gap: 10px; }
+        .ayah-ar { font-family: 'Amiri', serif; font-size: 1.8rem; text-align: right; direction: rtl; color: #fff; }
+        .ayah-fr { font-size: 1rem; color: #aaa; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo-quran">QURAN OS</div>
+    <div class="nav-tabs">
+        <button class="tab-btn active" onclick="switchTab('quran')">CORAN</button>
+        <button class="tab-btn" onclick="switchTab('hadith')">HADITHS</button>
+        <button class="tab-btn" onclick="switchTab('rappel')">300 RAPPELS</button>
+        <button class="tab-btn" onclick="switchTab('prayer')">PRIÈRES</button>
+    </div>
+</header>
+
+<div class="container">
+    <div id="quran-section" class="grid-view"></div>
+    
+    <div id="hadith-section" class="hidden"></div>
+    
+    <div id="rappel-section" class="hidden"></div>
+
+    <div id="prayer-section" class="hidden">
+        <div class="prayer-selector">
+            <input type="text" id="city-input" placeholder="Entrez votre ville (ex: Paris)" onchange="getPrayerTimes()">
+            <p style="font-size: 0.8rem; opacity: 0.6; margin-top: 10px;">Appuyez sur Entrée pour valider la ville</p>
+        </div>
+        <div id="prayer-results" class="prayer-grid">
+            </div>
+    </div>
+    
+    <div id="reader-view" class="hidden">
+        <button class="tab-btn" onclick="closeReader()" style="margin-bottom:20px">< RETOUR</button>
+        <div id="reader-content"></div>
+    </div>
+</div>
+
+<div id="player-bar">
+    <div id="track-name" style="font-family: 'Orbitron'; font-size: 0.6rem; color: var(--neon-blue); margin-bottom: 8px; text-align: center;">CHARGEMENT...</div>
+    <audio id="audio-element" controls></audio>
+</div>
+
+<script>
+    let surahs = [];
+    const reminders = [
+        "Le rappel d'Allah est la lumière du cœur.", "La patience est une clé du Paradis.", 
+        "N'oublie pas de dire 'Alhamdulillah' pour ce que tu as.", "La prière est le pilier de la religion.",
+        "Le meilleur d'entre vous est le meilleur envers sa famille.", "Souriez, c'est une aumône.",
+        "Celui qui craint Allah, Il lui accorde une issue favorable.", "La modestie ne fait qu'ajouter à la dignité.",
+        "Cherche la science du berceau jusqu'à la tombe.", "La mort est un rappel suffisant."
+    ];
+
+    async function init() {
+        const res = await fetch('https://api.alquran.cloud/v1/surah');
+        const data = await res.json();
+        surahs = data.data;
+        renderSurahs(surahs);
+    }
+
+    function renderSurahs(list) {
+        const container = document.getElementById('quran-section');
+        container.innerHTML = list.map(s => `
+            <div class="card">
+                <div onclick="openSurah(${s.number})" style="cursor:pointer">
+                    <div style="color:var(--neon-blue); font-size:0.7rem">#${s.number}</div>
+                    <div style="font-weight:bold">${s.englishName}</div>
+                </div>
+                <div class="play-btn" onclick="playAudio(${s.number}, '${s.englishName}')">
+                    <svg width="12" viewBox="0 0 448 512" fill="#00f3ff"><path d="M424.4 214.7L72.4 6.6C43.8-10.3 0 6.1 0 41.2v429.6c0 35.1 43.8 51.5 72.4 34.6l352-208.1c23.5-13.9 23.5-50.3 0-64.2z"/></svg>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function getPrayerTimes() {
+        const city = document.getElementById('city-input').value;
+        const results = document.getElementById('prayer-results');
+        if(!city) return;
+
+        results.innerHTML = "<p style='text-align:center; grid-column: 1/-1;'>Calcul des horaires...</p>";
+
+        try {
+            const res = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${city}&country=France&method=3`);
+            const data = await res.json();
+            const t = data.data.timings;
+            
+            const names = { Fajr: "Fajr", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" };
+            
+            results.innerHTML = Object.entries(names).map(([key, label]) => `
+                <div class="prayer-card">
+                    <div style="font-size:0.8rem">${label}</div>
+                    <span class="prayer-time">${t[key]}</span>
+                </div>
+            `).join('');
+        } catch (e) {
+            results.innerHTML = "<p style='color:red; grid-column: 1/-1;'>Ville non trouvée ou erreur réseau.</p>";
+        }
+    }
+
+    function playAudio(id, name) {
+        const player = document.getElementById('audio-element');
+        const fileId = id.toString().padStart(3, '0');
+        player.src = `https://server8.mp3quran.net/afs/${fileId}.mp3`;
+        document.getElementById('player-bar').style.display = 'block';
+        document.getElementById('track-name').innerText = `LECTURE : SOURATE ${name.toUpperCase()}`;
+        player.play();
+    }
+
+    function switchTab(type) {
+        document.getElementById('quran-section').classList.add('hidden');
+        document.getElementById('hadith-section').classList.add('hidden');
+        document.getElementById('rappel-section').classList.add('hidden');
+        document.getElementById('prayer-section').classList.add('hidden');
+        document.getElementById('reader-view').classList.add('hidden');
+        
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        if(event) event.target.classList.add('active');
+
+        const activeSec = document.getElementById(`${type}-section`);
+        activeSec.classList.remove('hidden');
+
+        if(type === 'rappel') load300Reminders();
+        if(type === 'hadith') loadHadiths();
+    }
+
+    function load300Reminders() {
+        const sec = document.getElementById('rappel-section');
+        let html = '<h2 style="font-family:Orbitron; color:var(--neon-blue)">LES 300 RAPPELS</h2>';
+        for(let i=1; i<=300; i++) {
+            const r = reminders[i % reminders.length];
+            html += `<div class="item-list"><strong>#${i}</strong> - ${r}</div>`;
+        }
+        sec.innerHTML = html;
+    }
+
+    function loadHadiths() {
+        const sec = document.getElementById('hadith-section');
+        sec.innerHTML = `
+            <div class="item-list"><strong>Hadith 1</strong>: "Les actions ne valent que par leurs intentions." (Bukhari)</div>
+            <div class="item-list"><strong>Hadith 2</strong>: "Le plus aimé d'Allah est le plus utile aux gens." (Tabarani)</div>
+            <div class="item-list"><strong>Hadith 3</strong>: "La religion, c'est le bon conseil." (Muslim)</div>
+        `;
+    }
+
+    async function openSurah(id) {
+        document.getElementById('quran-section').classList.add('hidden');
+        document.getElementById('reader-view').classList.remove('hidden');
+        const readerContent = document.getElementById('reader-content');
+        readerContent.innerHTML = "<p style='text-align:center;'>Synchronisation du flux...</p>";
+
+        try {
+            const [resAr, resFr] = await Promise.all([
+                fetch(`https://api.alquran.cloud/v1/surah/${id}`),
+                fetch(`https://api.alquran.cloud/v1/surah/${id}/fr.hamidullah`)
+            ]);
+            const dataAr = await resAr.json();
+            const dataFr = await resFr.json();
+
+            readerContent.innerHTML = dataAr.data.ayahs.map((ayah, index) => `
+                <div class="ayah-container">
+                    <div class="ayah-ar">${ayah.text}</div>
+                    <div class="ayah-fr">${dataFr.data.ayahs[index].text}</div>
+                </div>
+            `).join('');
+            window.scrollTo(0,0);
+        } catch (error) { readerContent.innerHTML = "<p>Erreur lors du chargement.</p>"; }
+    }
+
+    function closeReader() { switchTab('quran'); }
+
+    init();
+</script>
+</body>
+</html>
